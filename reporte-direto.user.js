@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reporte Direto
 // @namespace    reporte-direto
-// @version      49.0
+// @version      50.0
 // @description  Reportes BRAVOX no Monitoramento Last Mile. Botao flutuante.
 // @match        https://envios.adminml.com/logistics/monitoring-distribution*
 // @grant        none
@@ -909,6 +909,9 @@ function completarIdsDetalheCompleto(dets, json, rota, opcoes) {
     var i=idPacoteLongo(e.receiver_info&&e.receiver_info.shipment_id)||idPacoteLongo(e.shipment_id)||idPacoteLongo(e.shipmentId)||idPacoteLongo(e.id);
     if(i)diag.relBCids[i]=true; else diag.relBCsemId++; });
   diag.relBCunique = Object.keys(diag.relBCids).length;
+  diag.tuBCids={}; diag.tuBCsem=0;
+  candidatos.forEach(function(c){ if(/BUSINESS_CLOSED/.test(c.statusTxt)) diag.tuBCids[c.id]=true; });
+  diag.tuBCunique=Object.keys(diag.tuBCids).length;
   diag.diagTU = diagTU; diag.candBusinessClosed = candidatos.filter(function(c){return /BUSINESS_CLOSED/.test(c.statusTxt+' '+textoStatusPacote(relPorId[c.id]));}).length;
 
   function agrupadoDe(cand) {
@@ -1109,7 +1112,7 @@ function diagnosticoDetalhes(rotas, captura) {
         diagDetalhes.completoV36.adicionados + ' candidatos=' +
         diagDetalhes.completoV36.candidatos + ' stops=' +
         diagDetalhes.completoV36.stops + ' related=' +
-        diagDetalhes.completoV36.related + ' relBC=' + (diagDetalhes.completoV36.relBusinessClosed||0) + ' candBC=' + (diagDetalhes.completoV36.candBusinessClosed||0) + ' relBCunique=' + (diagDetalhes.completoV36.relBCunique||0) + ' relBCsemId=' + (diagDetalhes.completoV36.relBCsemId||0) + ' tuReceiver=['+((diagDetalhes.completoV36.diagTU||{}).receiver||[]).join(',')+'] tuRelated=['+((diagDetalhes.completoV36.diagTU||{}).related||[]).join(',')+'] tuFront=['+Object.keys((diagDetalhes.completoV36.diagTU||{}).front||{}).join(',')+'] tuToc=['+Object.keys((diagDetalhes.completoV36.diagTU||{}).toc||{}).join(',')+'] tuStatus=['+Object.keys((diagDetalhes.completoV36.diagTU||{}).status||{}).join(',')+']' +
+        diagDetalhes.completoV36.related + ' relBC=' + (diagDetalhes.completoV36.relBusinessClosed||0) + ' candBC=' + (diagDetalhes.completoV36.candBusinessClosed||0) + ' relBCunique=' + (diagDetalhes.completoV36.relBCunique||0) + ' relBCsemId=' + (diagDetalhes.completoV36.relBCsemId||0) + ' tuBCunique='+(diagDetalhes.completoV36.tuBCunique||0)+' tuReceiver=['+((diagDetalhes.completoV36.diagTU||{}).receiver||[]).join(',')+'] tuRelated=['+((diagDetalhes.completoV36.diagTU||{}).related||[]).join(',')+'] tuFront=['+Object.keys((diagDetalhes.completoV36.diagTU||{}).front||{}).join(',')+'] tuToc=['+Object.keys((diagDetalhes.completoV36.diagTU||{}).toc||{}).join(',')+'] tuStatus=['+Object.keys((diagDetalhes.completoV36.diagTU||{}).status||{}).join(',')+']' +
         ' chavesTU=[' + (diagDetalhes.completoV36.chavesTransportUnits || []).join(',') + ']' +
         ' relatedStatus=[' + (diagDetalhes.completoV36.relatedStatus || []).join(',') + ']' : '') +
       (d.escolhida != null ? ', escolhida failedRoutesTab=' + d.escolhida : '') +
@@ -1926,7 +1929,7 @@ function resumoCorpoColeta(body) {
   return partes.length ? partes.join(', ') : '(body vazio)';
 }
 function diagnosticoTentativasColeta(tentativas) {
-  var linhas = ['Reporte Direto v49', 'Tentativas da coleta get-routes-list (sem token):'];
+  var linhas = ['Reporte Direto v50', 'Tentativas da coleta get-routes-list (sem token):'];
   (tentativas || []).forEach(function (t, i) {
     linhas.push('- ' + (i + 1) + '. ' + t.rotulo + ' -> ' + t.status +
       ' | body: ' + resumoCorpoColeta(t.body));
@@ -3002,6 +3005,6 @@ var API = { dois: dois, fmtPct: fmtPct, primeiroSegundo: primeiroSegundo,
   rotaPrecisaCompletarIds: rotaPrecisaCompletarIds,
   ajustarFalhasRota: ajustarFalhasRota };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v49';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
+function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v50';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
 if(typeof document!=='undefined'&&typeof location!=='undefined'&&/adminml\.com$/.test(location.hostname)){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',instalarBotaoFlutuante);else instalarBotaoFlutuante();}
 })();
