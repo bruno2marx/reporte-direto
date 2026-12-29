@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reporte Direto
 // @namespace    reporte-direto
-// @version      57.0
+// @version      58.0
 // @description  Reportes BRAVOX no Monitoramento Last Mile. Botao flutuante.
 // @match        https://envios.adminml.com/logistics/monitoring-distribution*
 // @grant        none
@@ -1510,11 +1510,12 @@ var MOTIVOS_SPR6 = ['Pacote de outra área', 'Não estava na agencia', 'Agencia 
   'Endereço incompleto/incorreto', 'Palavra-chave incorreta', 'Negócio fechado', 'Cliente ausente',
   'Avariado', 'Recusado', 'Faltante', 'O comprador mudou de endereço', 'Área inacessível',
   'Suspenso por fraude', 'Suspenso por fraude', 'Endereço não visitado', 'Cancelamento'];
-function gerarFinalSPR6(rotas, totais) {
+function gerarFinalSPR6(rotas, totais, estacaoFinal) {
+  estacaoFinal = estacaoFinal || 'SPR6';
   var ds = totais.pacotes ? totais.entregues / totais.pacotes * 100 : 0;
   var pctF = totais.pacotes ? totais.falhas / totais.pacotes * 100 : 0;
   var cont = contagemDeDetalhes(rotas);
-  var out = ['> REPORT FINAL DE ROTAS SPR6', '', '📊 Relatório de Performance e DS', '',
+  var out = ['> REPORT FINAL DE ROTAS ' + estacaoFinal, '', '📊 Relatório de Performance e DS', '',
     '🚛 Transportadora: BRAVOX', '📅 Data: ' + hoje(), '',
     '📈 DS Final: *✅' + fmtPct(ds) + '*',
     '* Total de pacotes: *' + totais.pacotes + '*📦',
@@ -1524,15 +1525,26 @@ function gerarFinalSPR6(rotas, totais) {
     '* Total de no shows: *00*',
     '* Total de ambulâncias: *' + dois(totais.ambulancias) + '*', '',
     '🚨 Relatório por Motivos: 🚨'];
-  MOTIVOS_SPR6.forEach(function (m) { out.push('* ' + m + ': ' + dois(cont[m] || 0)); });
+  var motivosFinal = MOTIVOS_SPR6.slice();
+  if (estacaoFinal === 'SPR2') motivosFinal.splice(2, 0, 'O local estava fechado (Agência)');
+  motivosFinal.forEach(function (m) {
+    var v = cont[m] || 0;
+    if (estacaoFinal === 'SPR2' && m === 'Recusado') out.push('* ' + m + ': ' + dois(v) + ' pacotes');
+    else if (estacaoFinal === 'SPR2' && m === 'O comprador mudou de endereço') out.push('* ' + m + ': ' + v);
+    else out.push('* ' + m + ': ' + dois(v));
+  });
   Object.keys(cont).forEach(function (m) {
-    if (MOTIVOS_SPR6.indexOf(m) < 0) out.push('* ' + m + ': ' + dois(cont[m]));
+    if (motivosFinal.indexOf(m) < 0) out.push('* ' + m + ': ' + dois(cont[m]));
   });
   out.push('', '> 🎯 Performance DS e Justificativa por rotas', '');
   rotas.forEach(function (r) {
     var rds = r.total ? r.entregues / r.total * 100 : 0;
-    out.push('🪪' + (r.nome || '(sem motorista)') + ' · ' + (r.cluster || 'Rota não planejada') +
-      (r.id ? ' · #' + r.id : '') + ' *✅' + fmtPct(rds) + '* ');
+    if (estacaoFinal === 'SPR2')
+      out.push('🪪 ' + (r.nome || '(sem motorista)') + ' ' + (r.cluster || 'Ambulância') +
+        (r.id ? ' · ' + r.id : '') + ' *✅' + fmtPct(rds) + '*');
+    else
+      out.push('🪪' + (r.nome || '(sem motorista)') + ' · ' + (r.cluster || 'Rota não planejada') +
+        (r.id ? ' · #' + r.id : '') + ' *✅' + fmtPct(rds) + '* ');
     r.detalhes.forEach(function (d) {
       if (d.pacote) out.push(d.pacote + ' - ' + d.motivo);
     });
@@ -1637,7 +1649,7 @@ function motivosMonitoramentoDeDetalhes(rotas) {
   });
   return cont;
 }
-function gerarMonitoramento(estacao, totais, contMotivos) {
+function gerarMonitoramento(estacaoExibicao, totais, contMotivos) {
   var ds = totais.pacotes ? totais.entregues / totais.pacotes * 100 : 0;
   var pctF = totais.pacotes ? totais.falhas / totais.pacotes * 100 : 0;
   var final = totais.emAndamento === 0;
@@ -1959,7 +1971,7 @@ function resumoCorpoColeta(body) {
   return partes.length ? partes.join(', ') : '(body vazio)';
 }
 function diagnosticoTentativasColeta(tentativas) {
-  var linhas = ['Reporte Direto v57', 'Tentativas da coleta get-routes-list (sem token):'];
+  var linhas = ['Reporte Direto v58', 'Tentativas da coleta get-routes-list (sem token):'];
   (tentativas || []).forEach(function (t, i) {
     linhas.push('- ' + (i + 1) + '. ' + t.rotulo + ' -> ' + t.status +
       ' | body: ' + resumoCorpoColeta(t.body));
@@ -2709,6 +2721,7 @@ function iniciarUI() {
     '<option value="ranking">Ranking DS</option>' +
     '<option value="monitoramento">Monitoramento</option>' +
     '<option value="finalspr6">Final SPR6 (Maringá)</option>' +
+    '<option value="finalspr2">Final SPR2 (Siqueira Campos)</option>' +
     '<option value="finalsmr1">Final SMR1 (Cuiabá)</option>' +
     '<option value="ids">IDs das rotas</option>' +
     '<option value="idsinsucessos">IDs de insucessos do dia</option>' +
@@ -2766,6 +2779,7 @@ function iniciarUI() {
       ? 'S6_AM1 — ou o nome do motorista'
       : 'A9, A12, B5 — ou cole o reporte anterior e, se precisar, clusters extras em linhas abaixo';
     if (this.value === 'finalspr6') el('rd-estacao').value = 'SPR6';
+    if (this.value === 'finalspr2') el('rd-estacao').value = 'SPR2';
     if (this.value === 'finalsmr1') el('rd-estacao').value = 'SMR1';
   };
   el('rd-copiar').onclick = function () {
@@ -2792,7 +2806,10 @@ function iniciarUI() {
       : (baseSel === 'SMS2SC' || baseSel === 'SMS2EMS9') ? 'SMS2' : (baseSel === 'SDF1SC' || baseSel === 'SDF1EDF3') ? 'SDF1' : baseSel;
     if (estacao === 'EMS9') { estacao = 'SMS2'; tipoNodo = 'XPT'; }
     if (estacao === 'EDF3') { estacao = 'SDF1'; tipoNodo = 'XPT'; }
+    var estacaoExibicao = tipoNodo === 'XPT'
+      ? (estacao === 'SMS2' ? 'EMS9' : estacao === 'SDF1' ? 'EDF3' : estacao) : estacao;
     if (tipo === 'finalspr6') estacao = 'SPR6';
+    if (tipo === 'finalspr2') estacao = 'SPR2';
     if (tipo === 'finalsmr1') estacao = 'SMR1';
     if (!estacao) { el('rd-conf').textContent = '⚠️ Digite a estação.'; return; }
     var btn = el('rd-gerar');
@@ -2851,18 +2868,18 @@ function iniciarUI() {
               ' (motivos pelo detalhe das rotas)';
             if (rotasComErro) conf += ' ⚠️ ' + rotasComErro +
               ' rota(s) sem detalhe de motivos — confira a divergência antes de enviar.';
-            return { texto: gerarMonitoramento(estacao, totaisDet, contDet),
+            return { texto: gerarMonitoramento(estacaoExibicao, totaisDet, contDet),
               conf: conf + leitura, diag: diag };
           }
           var contMet = motivosDeMetricas(metricasBrutas);
           var somaMet = Object.keys(contMet).reduce(function (s, m) { return s + contMet[m]; }, 0);
           if (somaMet > 0) {
-            return { texto: gerarMonitoramento(estacao, totais, contMet),
+            return { texto: gerarMonitoramento(estacaoExibicao, totais, contMet),
               conf: conferencia(somaMet, totais.falhas).linha +
                 ' ⚠️ Detalhes das rotas falharam; motivos vieram das métricas (fallback).' + leitura,
               diag: diag };
           }
-          return { texto: gerarMonitoramento(estacao, totais, contDet),
+          return { texto: gerarMonitoramento(estacaoExibicao, totais, contDet),
             conf: conferencia(somaDet, totais.falhas).linha +
               ' ⚠️ Nem detalhes nem métricas trouxeram motivos — não envie sem conferir.' + leitura,
             diag: diag };
@@ -2884,7 +2901,7 @@ function iniciarUI() {
           var conf = conferencia(somaDet, somaFal).linha;
           if (sel.faltando.length) conf += ' ⚠️ Não achei: ' + sel.faltando.join(', ') + '.';
           if (rotas.coletaDiag && rotas.coletaDiag.aviso) conf += ' ' + rotas.coletaDiag.aviso;
-          return { texto: gerarMotoristas(sel.rotas, estacao, el('rd-resp').value.trim(), anteriorTxt),
+          return { texto: gerarMotoristas(sel.rotas, estacaoExibicao, el('rd-resp').value.trim(), anteriorTxt),
             conf: conf, diag: diagnosticoColeta(rotas, lista, sel) + '\n\n' +
               diagnosticoDetalhes(sel.rotas, coletor.capturaDetalhe()) };
         });
@@ -2937,7 +2954,7 @@ function iniciarUI() {
         return coletor.detalhesDasRotas(rotas, progresso,
           { incluirCanceladosNaoReversiveis: true }).then(function () {
           var somaDet = rotas.reduce(function (s, r) { return s + somaQuantidadeDetalhes(r.detalhes); }, 0);
-          return { texto: gerarRanking(rotas, unidadeDe(estacao)),
+          return { texto: gerarRanking(rotas, unidadeDe(estacaoExibicao)),
             conf: conferencia(somaDet, totais.falhas).linha, diag: diagnosticoDetalhes(rotas, coletor.capturaDetalhe()) };
         });
       }
@@ -2958,7 +2975,7 @@ function iniciarUI() {
       return coletor.detalhesDasRotas(rotas, progresso,
         { incluirCanceladosNaoReversiveis: true, completarIds: true }).then(function () {
         var somaDet = rotas.reduce(function (s, r) { return s + somaQuantidadeDetalhes(r.detalhes); }, 0);
-        return { texto: gerarFinalSPR6(rotas, totais),
+        return { texto: gerarFinalSPR6(rotas, totais, estacao),
           conf: conferencia(somaDet, totais.falhas).linha +
             (totais.emAndamento ? ' ⚠️ Ainda há ' + totais.emAndamento + ' rota(s) em andamento.' : ''),
           diag: diagnosticoDetalhes(rotas, coletor.capturaDetalhe()) };
@@ -3040,6 +3057,6 @@ var API = { dois: dois, fmtPct: fmtPct, primeiroSegundo: primeiroSegundo,
   rotaPrecisaCompletarIds: rotaPrecisaCompletarIds,
   ajustarFalhasRota: ajustarFalhasRota };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v57';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
+function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v58';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
 if(typeof document!=='undefined'&&typeof location!=='undefined'&&/adminml\.com$/.test(location.hostname)){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',instalarBotaoFlutuante);else instalarBotaoFlutuante();}
 })();
