@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reporte Direto
 // @namespace    reporte-direto
-// @version      58.0
+// @version      59.0
 // @description  Reportes BRAVOX no Monitoramento Last Mile. Botao flutuante.
 // @match        https://envios.adminml.com/logistics/monitoring-distribution*
 // @grant        none
@@ -1649,7 +1649,7 @@ function motivosMonitoramentoDeDetalhes(rotas) {
   });
   return cont;
 }
-function gerarMonitoramento(estacaoExibicao, totais, contMotivos) {
+function gerarMonitoramento(estacao, totais, contMotivos) {
   var ds = totais.pacotes ? totais.entregues / totais.pacotes * 100 : 0;
   var pctF = totais.pacotes ? totais.falhas / totais.pacotes * 100 : 0;
   var final = totais.emAndamento === 0;
@@ -1971,7 +1971,7 @@ function resumoCorpoColeta(body) {
   return partes.length ? partes.join(', ') : '(body vazio)';
 }
 function diagnosticoTentativasColeta(tentativas) {
-  var linhas = ['Reporte Direto v58', 'Tentativas da coleta get-routes-list (sem token):'];
+  var linhas = ['Reporte Direto v59', 'Tentativas da coleta get-routes-list (sem token):'];
   (tentativas || []).forEach(function (t, i) {
     linhas.push('- ' + (i + 1) + '. ' + t.rotulo + ' -> ' + t.status +
       ' | body: ' + resumoCorpoColeta(t.body));
@@ -3057,6 +3057,6 @@ var API = { dois: dois, fmtPct: fmtPct, primeiroSegundo: primeiroSegundo,
   rotaPrecisaCompletarIds: rotaPrecisaCompletarIds,
   ajustarFalhasRota: ajustarFalhasRota };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v58';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
+function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v59';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
 if(typeof document!=='undefined'&&typeof location!=='undefined'&&/adminml\.com$/.test(location.hostname)){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',instalarBotaoFlutuante);else instalarBotaoFlutuante();}
 })();
