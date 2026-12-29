@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reporte Direto
 // @namespace    reporte-direto
-// @version      56.0
+// @version      57.0
 // @description  Reportes BRAVOX no Monitoramento Last Mile. Botao flutuante.
 // @match        https://envios.adminml.com/logistics/monitoring-distribution*
 // @grant        none
@@ -1865,7 +1865,7 @@ function destinoCapturadoBate(body, tipoNodo) {
     return false;
   var tokens = tokensDestinoCapturado(body.destination_facility_types);
   if (tipoNodo === 'XPT')
-    return tokens.indexOf('XPT') >= 0 || tokens.indexOf('EMS9') >= 0;
+    return tokens.indexOf('XPT') >= 0 || tokens.indexOf('EMS9') >= 0 || tokens.indexOf('EDF3') >= 0;
   return tokens.indexOf('SC') >= 0;
 }
 function corpoCapturadoSemSubset(body) {
@@ -1906,7 +1906,7 @@ function formaDestinoSegura(valor, profundidade) {
   }
   if (typeof valor === 'string') {
     var v = valor.trim().toUpperCase();
-    return (['SC', 'XPT', 'EMS9', 'SMS2'].indexOf(v) >= 0 ||
+    return (['SC', 'XPT', 'EMS9', 'SMS2', 'EDF3', 'SDF1'].indexOf(v) >= 0 ||
       /^[A-Z_][A-Z_-]{1,31}$/.test(v)) ? 'string:' + v : 'string';
   }
   return typeof valor;
@@ -1916,9 +1916,9 @@ function sinaisNodoRota(r) {
     .filter(Boolean).join(' ').toUpperCase();
   var tokens = texto.split(/[^A-Z0-9]+/).filter(Boolean);
   return {
-    xpt: tokens.indexOf('XPT') >= 0 || tokens.indexOf('EMS9') >= 0 ||
+    xpt: tokens.indexOf('XPT') >= 0 || tokens.indexOf('EMS9') >= 0 || tokens.indexOf('EDF3') >= 0 || texto.indexOf('PLANALTINA') >= 0 ||
       texto.indexOf('PONTA PORA') >= 0 || texto.indexOf('PONTA PORÃ') >= 0,
-    sc: tokens.indexOf('SC') >= 0 || tokens.indexOf('SMS2') >= 0 ||
+    sc: tokens.indexOf('SC') >= 0 || tokens.indexOf('SMS2') >= 0 || tokens.indexOf('SDF1') >= 0 || texto.indexOf('BRASILIA') >= 0 || texto.indexOf('BRASÍLIA') >= 0 ||
       texto.indexOf('DOURADOS') >= 0,
     texto: texto.trim()
   };
@@ -1929,8 +1929,8 @@ function rotaDoTipoNodo(r, tipoNodo, permitirSemFacility) {
   /* facilityId manda quando ele identifica a base: EMS9=XPT, SMS2=SC.
      Tipo generico (delivery/pickup/etc.) nao zera a rota sozinho. */
   var fid = String((r && r.facilityId) || '').toUpperCase();
-  if (fid === 'EMS9') return tipoNodo === 'XPT';
-  if (fid === 'SMS2') return tipoNodo === 'SC';
+  if (fid === 'EMS9' || fid === 'EDF3') return tipoNodo === 'XPT';
+  if (fid === 'SMS2' || fid === 'SDF1') return tipoNodo === 'SC';
   if (sinais.xpt && !sinais.sc) return tipoNodo === 'XPT';
   if (sinais.sc && !sinais.xpt) return tipoNodo === 'SC';
   if (sinais.xpt && sinais.sc) return true;
@@ -1959,7 +1959,7 @@ function resumoCorpoColeta(body) {
   return partes.length ? partes.join(', ') : '(body vazio)';
 }
 function diagnosticoTentativasColeta(tentativas) {
-  var linhas = ['Reporte Direto v56', 'Tentativas da coleta get-routes-list (sem token):'];
+  var linhas = ['Reporte Direto v57', 'Tentativas da coleta get-routes-list (sem token):'];
   (tentativas || []).forEach(function (t, i) {
     linhas.push('- ' + (i + 1) + '. ' + t.rotulo + ' -> ' + t.status +
       ' | body: ' + resumoCorpoColeta(t.body));
@@ -2692,7 +2692,7 @@ function iniciarUI() {
     '<b>abra uma rota com insucesso</b> (clique numa rota/motivo em Rotas com Falhas), sem apertar F5. ' +
     'É só pra eu pegar a chamada da página do jeito certo. Depois é um clique. ' +
     'Na <b>SMS2</b>, deixe o filtro <b>Tipo de Nodo</b> na base que você quer ' +
-    '(SC = Dourados, XPT = EMS9 Ponta Porã) antes de trocar de aba.</p>' +
+    '(SC = Dourados, XPT = EMS9 Ponta Porã; na SDF1, SC = Brasília, XPT = EDF3 Planaltina) antes de trocar de aba.</p>' +
     '<label>Base<br><select id="rd-estacao" style="width:100%;padding:8px;border-radius:8px;margin:4px 0 8px">' +
     '<option value="SPR9">SPR9 (Paranavaí · EPR10)</option>' +
     '<option value="SPR6">SPR6 (Maringá)</option>' +
@@ -2700,6 +2700,8 @@ function iniciarUI() {
     '<option value="SMR1">SMR1 (Cuiabá)</option>' +
     '<option value="SMS2SC">SMS2 · SC (Dourados)</option>' +
     '<option value="SMS2EMS9">SMS2 · EMS9 XPT (Ponta Porã)</option>' +
+    '<option value="SDF1SC">SDF1 · SC (Brasília)</option>' +
+    '<option value="SDF1EDF3">SDF1 · EDF3 XPT (Planaltina)</option>' +
     '<option value="OUTRA">Outra estação…</option></select></label>' +
     '<input id="rd-outra" placeholder="Ex.: SMR1" style="display:none;width:100%;padding:8px;border-radius:8px;margin:0 0 8px;box-sizing:border-box">' +
     '<label>Reporte<br><select id="rd-tipo" style="width:100%;padding:8px;border-radius:8px;margin:4px 0 8px">' +
@@ -2784,11 +2786,12 @@ function iniciarUI() {
   el('rd-gerar').onclick = function () {
     var tipo = el('rd-tipo').value;
     var baseSel = el('rd-estacao').value;
-    var tipoNodo = baseSel === 'SMS2SC' ? 'SC' : baseSel === 'SMS2EMS9' ? 'XPT' : null;
+    var tipoNodo = (baseSel === 'SMS2SC' || baseSel === 'SDF1SC') ? 'SC' : (baseSel === 'SMS2EMS9' || baseSel === 'SDF1EDF3') ? 'XPT' : null;
     var estacao = baseSel === 'OUTRA'
       ? el('rd-outra').value.trim().toUpperCase()
-      : (baseSel === 'SMS2SC' || baseSel === 'SMS2EMS9') ? 'SMS2' : baseSel;
+      : (baseSel === 'SMS2SC' || baseSel === 'SMS2EMS9') ? 'SMS2' : (baseSel === 'SDF1SC' || baseSel === 'SDF1EDF3') ? 'SDF1' : baseSel;
     if (estacao === 'EMS9') { estacao = 'SMS2'; tipoNodo = 'XPT'; }
+    if (estacao === 'EDF3') { estacao = 'SDF1'; tipoNodo = 'XPT'; }
     if (tipo === 'finalspr6') estacao = 'SPR6';
     if (tipo === 'finalsmr1') estacao = 'SMR1';
     if (!estacao) { el('rd-conf').textContent = '⚠️ Digite a estação.'; return; }
@@ -3037,6 +3040,6 @@ var API = { dois: dois, fmtPct: fmtPct, primeiroSegundo: primeiroSegundo,
   rotaPrecisaCompletarIds: rotaPrecisaCompletarIds,
   ajustarFalhasRota: ajustarFalhasRota };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v56';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
+function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v57';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
 if(typeof document!=='undefined'&&typeof location!=='undefined'&&/adminml\.com$/.test(location.hostname)){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',instalarBotaoFlutuante);else instalarBotaoFlutuante();}
 })();
