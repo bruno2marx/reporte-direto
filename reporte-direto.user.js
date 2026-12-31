@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Reporte Direto
 // @namespace    reporte-direto
-// @version      60.0
+// @version      61.0
 // @description  Reportes BRAVOX no Monitoramento Last Mile. Botao flutuante.
 // @match        https://envios.adminml.com/logistics/monitoring-distribution*
 // @grant        none
@@ -698,6 +698,14 @@ function mapearDetalhes(json, rota, opcoes) {
      Sem forcar painel nem toRoutes (Q6 painel 5 -> so coleta 01;
      R1 painel 7 -> 04 sem P64 cancelado e sem P19/P42 ambulancia). */
   var falhasExibidas = qtdReal;
+  /* v61: completar IDs nao pode inflar quantidade alem do painel
+     (ambulancia 33 painel, motivos 47 apos completar). Reduz excesso
+     dos detalhes agrupados maiores. */
+  var excessoQtd = somaQuantidadeDetalhes(dets) - painel;
+  if (painel && excessoQtd > 0) {
+    dets.slice().sort(function(a,b){return (Number(b.quantidade)||1)-(Number(a.quantidade)||1);})
+      .forEach(function(d){ if(excessoQtd<=0)return; var q=Number(d.quantidade)||1; var corta=Math.min(excessoQtd,q-1); if(corta>0){d.quantidade=q-corta; excessoQtd-=corta;} });
+  }
   dets.sort(function (a, b) {
     var pa = a.parada == null ? 9999 : a.parada, pb = b.parada == null ? 9999 : b.parada;
     return pa - pb || String(a.caseType).localeCompare(String(b.caseType));
@@ -1971,7 +1979,7 @@ function resumoCorpoColeta(body) {
   return partes.length ? partes.join(', ') : '(body vazio)';
 }
 function diagnosticoTentativasColeta(tentativas) {
-  var linhas = ['Reporte Direto v60', 'Tentativas da coleta get-routes-list (sem token):'];
+  var linhas = ['Reporte Direto v61', 'Tentativas da coleta get-routes-list (sem token):'];
   (tentativas || []).forEach(function (t, i) {
     linhas.push('- ' + (i + 1) + '. ' + t.rotulo + ' -> ' + t.status +
       ' | body: ' + resumoCorpoColeta(t.body));
@@ -3057,6 +3065,6 @@ var API = { dois: dois, fmtPct: fmtPct, primeiroSegundo: primeiroSegundo,
   rotaPrecisaCompletarIds: rotaPrecisaCompletarIds,
   ajustarFalhasRota: ajustarFalhasRota };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v60';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
+function instalarBotaoFlutuante(){if(!document.body||document.getElementById('rd-botao-flutuante'))return;var b=document.createElement('button');b.id='rd-botao-flutuante';b.type='button';b.textContent='🚀 Reporte Direto v61';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#111;color:#fff;border:2px solid #e0245e;border-radius:999px;padding:10px 16px;font:700 14px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';b.onclick=function(){var a=document.getElementById('rd-box');if(a){a.scrollIntoView();return;}iniciarUI();};document.body.appendChild(b);}
 if(typeof document!=='undefined'&&typeof location!=='undefined'&&/adminml\.com$/.test(location.hostname)){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',instalarBotaoFlutuante);else instalarBotaoFlutuante();}
 })();
